@@ -1,5 +1,4 @@
 const express = require("express");
-const ccxt = require("ccxt");
 const path = require("path");
 const { normalizeLedger } = require("./normalize");
 require("dotenv").config();
@@ -39,7 +38,7 @@ app.post("/api/account", async (req, res) => {
   if (!apiKey || !secret) {
     return res.status(400).json({ error: "Enter both the API key and secret." });
   }
-
+ const { default: ccxt } = await import("ccxt");
   let last = 0;
   const kraken = new ccxt.kraken({
     apiKey,
