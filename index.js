@@ -4,33 +4,18 @@ const { normalizeLedger } = require("./normalize");
 require("dotenv").config();
 
 const app = express();
-const PORT = process.env.PORT || 3000;
+const PORT = process.env.PORT;
 
 app.use(express.json());
 app.use(express.static(path.join(__dirname, "client", "dist")));
 
-const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
-
 async function retry(fn) {
-  for (let i = 0; ; i++) {
-    try {
-      return await fn();
-    } catch (e) {
-      if (i >= 3 || !/rate limit|timed out|timeout/i.test(e.message)) throw e;
-      await sleep(6000);
-    }
+  try {
+    return await fn();
+  } catch (e) {
+    await new Promise((r) => setTimeout(r, 3000));
+    return await fn();
   }
-}
-
-// Kraken returns 50 records per page; stop after 10 pages (500 records)
-async function allPages(fetchPage) {
-  const rows = [];
-  for (let page = 0; page < 10; page++) {
-    const batch = await retry(() => fetchPage({ ofs: page * 50 }));
-    rows.push(...batch);
-    if (batch.length < 50) return { rows, more: false };
-  }
-  return { rows, more: true };
 }
 
 app.post("/api/account", async (req, res) => {
@@ -66,17 +51,12 @@ app.post("/api/account", async (req, res) => {
         ticker: t,
         total: b.total[t],
         available: b.free[t] ?? null,
-        locked: b.used[t] ?? null,
       }));
   });
 
-  await section("ledger", async () => {
-    const { rows, more } = await allPages((p) =>
-      kraken.fetchLedger(undefined, undefined, undefined, p)
-    );
-    if (more) out.more.push("ledger");
-    return rows;
-  });
+ await section("ledger", () =>
+  retry(() => kraken.fetchLedger())
+);
 
   out.transactions = normalizeLedger(out.ledger);
   if (out.errors.ledger) out.errors.transactions = out.errors.ledger;
@@ -84,4 +64,4 @@ app.post("/api/account", async (req, res) => {
   res.set("Cache-Control", "no-store").json(out);
 });
 
-app.listen(PORT, "0.0.0.0", () => console.log(`Running on port ${PORT}`));
+app.listen(PORT, () => console.log(`Running on port ${PORT}`));

@@ -9,7 +9,7 @@ export default function AccountTable({ name, data }) {
     .map((item) => toRow(item).map((value) => value ?? ""))
     .filter((row) => row.join(" ").toLowerCase().includes(search.toLowerCase()));
 
-  // Transactions are built from the ledger, so they share its limit
+
   const source = name === "transactions" ? "ledger" : name;
 
   return (
